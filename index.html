@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pomodoro Clock</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #0f172a;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+      gap: 1.5rem;
+    }
+
+    header { text-align: center; }
+    header h1 { font-size: 1.75rem; font-weight: 700; }
+    header p  { font-size: 0.875rem; color: #94a3b8; margin-top: 0.25rem; }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 24px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.75rem;
+    }
+
+    /* Session tabs */
+    .session-tabs {
+      display: flex;
+      gap: 6px;
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 4px;
+      width: 100%;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 0.45rem 0.5rem;
+      border-radius: 7px;
+      border: none;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      background: transparent;
+      color: #64748b;
+      transition: background 0.15s, color 0.15s;
+      text-align: center;
+    }
+
+    .tab.active-work  { background: #ef4444; color: #fff; }
+    .tab.active-break { background: #22c55e; color: #fff; }
+    .tab.active-long  { background: #6366f1; color: #fff; }
+
+    /* Ring timer */
+    .ring-wrap {
+      position: relative;
+      width: 200px;
+      height: 200px;
+    }
+
+    .ring-wrap svg {
+      position: absolute;
+      top: 0; left: 0;
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg   { fill: none; stroke: #1e293b; stroke-width: 8; }
+    .ring-fill { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 0.5s linear, stroke 0.4s; }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .timer-display {
+      font-size: 3rem;
+      font-weight: 700;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 0.04em;
+      line-height: 1;
+    }
+
+    .session-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #64748b;
+    }
+
+    /* Pomodoro count */
+    .pomo-dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .pomo-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #334155;
+      transition: background 0.2s;
+    }
+    .pomo-dot.filled { background: #ef4444; }
+    .pomo-dot.long   { background: #6366f1; }
+
+    /* Duration settings */
+    .settings {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .setting-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 0.6rem 0.5rem;
+    }
+
+    .setting-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+    }
+
+    .setting-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .adj-btn {
+      width: 20px; height: 20px;
+      border-radius: 4px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #94a3b8;
+      font-size: 0.75rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.1s;
+      padding: 0;
+      font-family: inherit;
+    }
+    .adj-btn:hover { background: #334155; color: #f8fafc; }
+
+    .setting-val {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #f8fafc;
+      min-width: 22px;
+      text-align: center;
+      font-family: monospace;
+    }
+
+    /* Control buttons */
+    .controls {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+      justify-content: center;
+    }
+
+    button.ctrl {
+      padding: 0.65rem 1.5rem;
+      border-radius: 12px;
+      border: none;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: opacity 0.15s, transform 0.08s;
+    }
+    button.ctrl:active { transform: scale(0.96); }
+
+    .btn-start { background: #22c55e; color: #fff; }
+    .btn-start.running { background: #f59e0b; }
+    .btn-start:hover { opacity: 0.88; }
+
+    .btn-stop  { background: #ef4444; color: #fff; }
+    .btn-stop:hover { opacity: 0.88; }
+
+    .btn-reset { background: #334155; color: #f8fafc; }
+    .btn-reset:hover { background: #475569; }
+
+    /* Cycle info */
+    .cycle-info {
+      font-size: 0.75rem;
+      color: #475569;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🍅 Pomodoro Clock</h1>
+    <p>Stay focused, take breaks, get things done</p>
+  </header>
+
+  <div class="card">
+
+    <!-- Session tabs -->
+    <div class="session-tabs">
+      <button class="tab active-work" id="tab-work"  onclick="switchSession('work')">Work</button>
+      <button class="tab"             id="tab-break" onclick="switchSession('break')">Break</button>
+      <button class="tab"             id="tab-long"  onclick="switchSession('long')">Long Break</button>
+    </div>
+
+    <!-- Ring timer -->
+    <div class="ring-wrap">
+      <svg viewBox="0 0 200 200" width="200" height="200">
+        <circle class="ring-bg"   cx="100" cy="100" r="88" />
+        <circle class="ring-fill" cx="100" cy="100" r="88" id="ring-fill"
+          stroke="#ef4444"
+          stroke-dasharray="552.92"
+          stroke-dashoffset="0"
+        />
+      </svg>
+      <div class="ring-center">
+        <div class="timer-display" id="timer-display">25:00</div>
+        <div class="session-label" id="session-label">Work</div>
+      </div>
+    </div>
+
+    <!-- Pomodoro dots -->
+    <div class="pomo-dots" id="pomo-dots">
+      <div class="pomo-dot" id="dot-0"></div>
+      <div class="pomo-dot" id="dot-1"></div>
+      <div class="pomo-dot" id="dot-2"></div>
+      <div class="pomo-dot" id="dot-3"></div>
+    </div>
+
+    <!-- Settings -->
+    <div class="settings">
+      <div class="setting-box">
+        <div class="setting-label">Work</div>
+        <div class="setting-controls">
+          <button class="adj-btn" onclick="adjust('work',-1)">−</button>
+          <span class="setting-val" id="set-work">25</span>
+          <button class="adj-btn" onclick="adjust('work',1)">+</button>
+        </div>
+      </div>
+      <div class="setting-box">
+        <div class="setting-label">Break</div>
+        <div class="setting-controls">
+          <button class="adj-btn" onclick="adjust('break',-1)">−</button>
+          <span class="setting-val" id="set-break">5</span>
+          <button class="adj-btn" onclick="adjust('break',1)">+</button>
+        </div>
+      </div>
+      <div class="setting-box">
+        <div class="setting-label">Long Brk</div>
+        <div class="setting-controls">
+          <button class="adj-btn" onclick="adjust('long',-1)">−</button>
+          <span class="setting-val" id="set-long">10</span>
+          <button class="adj-btn" onclick="adjust('long',1)">+</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="ctrl btn-start" id="btn-start" onclick="toggleStart()">▶ Start</button>
+      <button class="ctrl btn-stop"  onclick="stopTimer()">⏹ Stop</button>
+      <button class="ctrl btn-reset" onclick="resetTimer()">↺ Reset</button>
+    </div>
+
+    <div class="cycle-info" id="cycle-info">Pomodoro #1 — 4 cycles until long break</div>
+
+  </div>
+
+  <script>
+    /* ── State ── */
+    const durations = { work: 25, break: 5, long: 10 };
+    let currentSession = 'work';
+    let timeLeft = durations.work * 60;
+    let totalTime = durations.work * 60;
+    let running = false;
+    let timer = null;
+    let pomoCount = 0; // completed work sessions
+    const CIRCUMFERENCE = 2 * Math.PI * 88; // ≈ 552.92
+
+    /* ── DOM refs ── */
+    const display   = document.getElementById('timer-display');
+    const label     = document.getElementById('session-label');
+    const ringFill  = document.getElementById('ring-fill');
+    const startBtn  = document.getElementById('btn-start');
+    const cycleInfo = document.getElementById('cycle-info');
+
+    /* ── Format ── */
+    function fmt(s) {
+      const m = Math.floor(s / 60), sec = s % 60;
+      return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+    }
+
+    /* ── Update UI ── */
+    function updateDisplay() {
+      display.textContent = fmt(timeLeft);
+      const pct = timeLeft / totalTime;
+      ringFill.style.strokeDashoffset = CIRCUMFERENCE * (1 - pct);
+    }
+
+    function updateTabs() {
+      ['work','break','long'].forEach(s => {
+        const tab = document.getElementById('tab-' + s);
+        tab.className = 'tab';
+        if (s === currentSession) {
+          tab.classList.add(s === 'work' ? 'active-work' : s === 'break' ? 'active-break' : 'active-long');
+        }
+      });
+      const colors = { work: '#ef4444', break: '#22c55e', long: '#6366f1' };
+      ringFill.style.stroke = colors[currentSession];
+      label.textContent = currentSession === 'work' ? 'Work' : currentSession === 'break' ? 'Short Break' : 'Long Break';
+    }
+
+    function updateDots() {
+      for (let i = 0; i < 4; i++) {
+        const dot = document.getElementById('dot-' + i);
+        dot.className = 'pomo-dot';
+        if (i < pomoCount % 4) dot.classList.add('filled');
+      }
+      const inCycle = pomoCount % 4;
+      const remaining = 4 - inCycle;
+      cycleInfo.textContent = `Pomodoro #${pomoCount + 1} — ${remaining} cycle${remaining !== 1 ? 's' : ''} until long break`;
+    }
+
+    /* ── Beep ── */
+    function beep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [0, 0.25, 0.5].forEach(delay => {
+          const osc  = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.frequency.value = currentSession === 'work' ? 880 : 660;
+          gain.gain.setValueAtTime(0.3, ctx.currentTime + delay);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.2);
+          osc.start(ctx.currentTime + delay);
+          osc.stop(ctx.currentTime + delay + 0.2);
+        });
+      } catch(e) {}
+    }
+
+    /* ── Tick ── */
+    function tick() {
+      if (timeLeft <= 0) {
+        beep();
+        clearInterval(timer);
+        running = false;
+        startBtn.textContent = '▶ Start';
+        startBtn.classList.remove('running');
+
+        // Auto-advance session
+        if (currentSession === 'work') {
+          pomoCount++;
+          updateDots();
+          const nextSession = pomoCount % 4 === 0 ? 'long' : 'break';
+          switchSession(nextSession);
+        } else {
+          switchSession('work');
+        }
+        return;
+      }
+      timeLeft--;
+      updateDisplay();
+    }
+
+    /* ── Controls ── */
+    function toggleStart() {
+      if (running) {
+        clearInterval(timer);
+        running = false;
+        startBtn.textContent = '▶ Start';
+        startBtn.classList.remove('running');
+      } else {
+        running = true;
+        startBtn.textContent = '⏸ Pause';
+        startBtn.classList.add('running');
+        timer = setInterval(tick, 1000);
+      }
+    }
+
+    function stopTimer() {
+      clearInterval(timer);
+      running = false;
+      startBtn.textContent = '▶ Start';
+      startBtn.classList.remove('running');
+      timeLeft = 0;
+      updateDisplay();
+    }
+
+    function resetTimer() {
+      clearInterval(timer);
+      running = false;
+      startBtn.textContent = '▶ Start';
+      startBtn.classList.remove('running');
+      timeLeft = durations[currentSession] * 60;
+      totalTime = timeLeft;
+      updateDisplay();
+    }
+
+    function switchSession(session) {
+      if (running) { clearInterval(timer); running = false; startBtn.textContent = '▶ Start'; startBtn.classList.remove('running'); }
+      currentSession = session;
+      timeLeft = durations[session] * 60;
+      totalTime = timeLeft;
+      updateTabs();
+      updateDisplay();
+    }
+
+    function adjust(type, delta) {
+      if (running) return;
+      durations[type] = Math.max(1, Math.min(60, durations[type] + delta));
+      document.getElementById('set-' + type).textContent = durations[type];
+      if (type === currentSession) {
+        timeLeft = durations[type] * 60;
+        totalTime = timeLeft;
+        updateDisplay();
+      }
+    }
+
+    /* ── Init ── */
+    updateTabs();
+    updateDisplay();
+    updateDots();
+  </script>
+</body>
+</html>
